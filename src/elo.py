@@ -8,7 +8,7 @@ def expected_home(r_home, r_away, hfa):
 def run_elo(games, k=20, hfa=100, carryover=0.75, base=1500, use_mov=False):
     ratings = {}
     last_season = None
-    probs = []
+    probs, home_elo, away_elo = [], [], []
 
     for row in games.itertuples():
         if last_season is not None and row.SEASON != last_season:
@@ -18,6 +18,8 @@ def run_elo(games, k=20, hfa=100, carryover=0.75, base=1500, use_mov=False):
 
         r_home = ratings.get(row.HOME, base)
         r_away = ratings.get(row.AWAY, base)
+        home_elo.append(r_home)
+        away_elo.append(r_away)
 
         p = expected_home(r_home, r_away, hfa)
         probs.append(p)
@@ -37,4 +39,6 @@ def run_elo(games, k=20, hfa=100, carryover=0.75, base=1500, use_mov=False):
 
     out = games.copy()
     out["ELO_PROB"] = probs
+    out["HOME_ELO"] = home_elo
+    out["AWAY_ELO"] = away_elo
     return out, ratings

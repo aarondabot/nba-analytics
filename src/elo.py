@@ -5,16 +5,12 @@ def expected_home(r_home, r_away, hfa):
     return 1 / (1 + 10 ** ((r_away - (r_home + hfa)) / 400))
 
 
-def run_elo(games, k=20, hfa=100, carryover=0.75, base=1500):
-    """Run Elo over games (must be sorted by date).
-    Returns a copy of games with ELO_PROB (the pre-game home win
-    probability) and the final ratings dict."""
+def run_elo(games, k=20, hfa=100, carryover=0.75, base=1500, use_mov=False):
     ratings = {}
     last_season = None
     probs = []
 
     for row in games.itertuples():
-        # at the start of a new season, pull ratings toward the mean
         if last_season is not None and row.SEASON != last_season:
             for team in ratings:
                 ratings[team] = carryover * ratings[team] + (1 - carryover) * base
@@ -23,10 +19,19 @@ def run_elo(games, k=20, hfa=100, carryover=0.75, base=1500):
         r_home = ratings.get(row.HOME, base)
         r_away = ratings.get(row.AWAY, base)
 
-        p = expected_home(r_home, r_away, hfa)   # predict first...
+        p = expected_home(r_home, r_away, hfa)
         probs.append(p)
 
-        delta = k * (row.HOME_WIN - p)            # ...then update
+        mult = 1.0
+        if use_mov:
+            margin = abs(row.HOME_PTS - row.AWAY_PTS)
+            if row.HOME_WIN == 1:
+                diff = r_home + hfa - r_away
+            else:
+                diff = r_away - r_home - hfa
+            mult = (margin + 3) ** 0.8 / (7.5 + 0.006 * diff)
+
+        delta = k * mult * (row.HOME_WIN - p)
         ratings[row.HOME] = r_home + delta
         ratings[row.AWAY] = r_away - delta
 
